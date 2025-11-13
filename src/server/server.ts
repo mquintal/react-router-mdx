@@ -11,7 +11,7 @@ import { getOptions, setOptions } from './options'
 import { compile, getAttributes } from './mdx'
 
 const getAliases = (options: Options) => {
-  if ('alias' in options && options.alias) {
+  if ('alias' in options && typeof options.alias === 'string') {
     return [options.alias]
   }
   if ('aliases' in options && options.aliases) {

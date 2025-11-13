@@ -18,26 +18,44 @@ export const listMdxFilesSync = (paths: string[]) => {
 }
 
 export const transformFilePathToUrlPath = (filePath: string, path: string, alias?: string) => {
-  const [, fileName] = filePath.split(path)
-  if (fileName) {
-    const urlPath = slash(fileName).replace('.mdx', '')
+  const prefix = resolve(process.cwd(), path)
 
-    return slash(join(alias ?? path, urlPath))
+  if (filePath.startsWith(prefix)) {
+    const fileName = filePath.replace(prefix, '')
+    const urlPath = slash(fileName).replace(/\.mdx$/, '')
+
+    let finalPath = `${alias ?? path}${urlPath}`
+    if (finalPath.startsWith('//')) finalPath = finalPath.slice(1)
+    if (!finalPath.startsWith('/')) finalPath = `/${finalPath}`
+
+    return finalPath
   }
+
   throw new Error(`Path "${path}" is not found on "${filePath}" file path.`)
 }
 
 export const getFilePathBasedOnUrl = (url: string, paths: string[], aliases?: string[]) => {
-  const finalPaths = paths.map((path, index) => aliases?.[index] ?? path)
-  const foundPath = finalPaths.find(path => url.includes(`/${path}/`))
-  const foundPathIndex = finalPaths.findIndex(path => url.includes(`/${path}/`))
+  const finalPaths = paths.map((path, index) => {
+    path = aliases?.[index] ?? path
+    if (!path.startsWith('/')) path = `/${path}`
+    if (!path.endsWith('/')) path = `${path}/`
 
-  if (foundPath) {
-    const [, slug] = url.split(`/${foundPath}/`)
-    if (slug) {
-      return resolve(process.cwd(), paths[foundPathIndex], `${slug}.mdx`)
+    return path
+  })
+
+  const parsed = URL.parse(url)
+  if (parsed) {
+    const foundPathIndex = finalPaths.findIndex(path => parsed.pathname.startsWith(path))
+
+    if (foundPathIndex > -1) {
+      const finalPath = finalPaths[foundPathIndex]
+      const path = paths[foundPathIndex]
+
+      const slug = parsed.pathname.replace(finalPath, '')
+      return resolve(process.cwd(), path, `${slug}.mdx`)
     }
   }
+
   throw new Error(`Path(s) ${finalPaths.join(', ')} were not found on "${url}" url.`)
 }
 

@@ -2,6 +2,8 @@ import { describe, expect, it, jest } from '@jest/globals'
 import * as utils from './utils'
 import * as mdx from './mdx'
 
+const rootPath = process.cwd()
+
 jest.unstable_mockModule('./utils', async () => ({
   ...utils,
   listMdxFiles: jest.fn(),
@@ -20,17 +22,20 @@ describe('init().path', () => {
   afterEach(() => {
     jest.resetAllMocks()
   })
+
   it('should return the expected list of paths', async () => {
     const { listMdxFiles } = await import('./utils')
     const { init } = await import('./server')
 
     jest
       .mocked(listMdxFiles)
-      .mockResolvedValue([['posts/some-file-a.mdx', 'posts/some-file-b.mdx']])
+      .mockResolvedValue([
+        [`${rootPath}/posts/some-file-a.mdx`, `${rootPath}/posts/some-file-b.mdx`],
+      ])
 
     expect(await init({ path: 'posts' }).paths()).toEqual([
-      'posts/some-file-a',
-      'posts/some-file-b',
+      '/posts/some-file-a',
+      '/posts/some-file-b',
     ])
   })
 
@@ -49,11 +54,45 @@ describe('init().path', () => {
 
     jest
       .mocked(listMdxFiles)
-      .mockResolvedValue([['posts/some-file-a.mdx', 'posts/some-file-b.mdx']])
+      .mockResolvedValue([
+        [`${rootPath}/posts/some-file-a.mdx`, `${rootPath}/posts/some-file-b.mdx`]
+      ])
+
+    expect(await init({ path: 'posts', alias: '/some-alias' }).paths()).toEqual([
+      '/some-alias/some-file-a',
+      '/some-alias/some-file-b',
+    ])
+  })
+
+  it('should return the expected list of paths when a bare alias is provided', async () => {
+    const { listMdxFiles } = await import('./utils')
+    const { init } = await import('./server')
+
+    jest
+      .mocked(listMdxFiles)
+      .mockResolvedValue([
+        [`${rootPath}/posts/some-file-a.mdx`, `${rootPath}/posts/some-file-b.mdx`]
+      ])
 
     expect(await init({ path: 'posts', alias: 'some-alias' }).paths()).toEqual([
-      'some-alias/some-file-a',
-      'some-alias/some-file-b',
+      '/some-alias/some-file-a',
+      '/some-alias/some-file-b',
+    ])
+  })
+
+  it('should return the expected list of paths when a root alias is provided', async () => {
+    const { listMdxFiles } = await import('./utils')
+    const { init } = await import('./server')
+
+    jest
+      .mocked(listMdxFiles)
+      .mockResolvedValue([
+        [`${rootPath}/posts/some-file-a.mdx`, `${rootPath}/posts/some-file-b.mdx`]
+      ])
+
+    expect(await init({ path: 'posts', alias: '/' }).paths()).toEqual([
+      '/some-file-a',
+      '/some-file-b',
     ])
   })
 
@@ -65,9 +104,7 @@ describe('init().path', () => {
       throw new Error('something went wrong')
     })
 
-    expect(() => init({ path: 'posts', alias: 'some-alias' }).paths()).rejects.toThrow(
-      'something went wrong'
-    )
+    expect(() => init({ path: 'posts' }).paths()).rejects.toThrow('something went wrong')
   })
 })
 
@@ -86,20 +123,22 @@ describe('routesAsync', () => {
     const { routesAsync } = await import('./server')
     jest
       .mocked(listMdxFiles)
-      .mockResolvedValue([['posts/some-file-a.mdx', 'posts/some-file-b.mdx']])
+      .mockResolvedValue([
+        [`${rootPath}/posts/some-file-a.mdx`, `${rootPath}/posts/some-file-b.mdx`],
+      ])
 
     expect(await routesAsync('./path/to/component.tsx')).toEqual([
       expect.objectContaining({
         children: undefined,
         file: './path/to/component.tsx',
-        id: 'posts/some-file-a',
-        path: 'posts/some-file-a',
+        id: '/posts/some-file-a',
+        path: '/posts/some-file-a',
       }),
       expect.objectContaining({
         children: undefined,
         file: './path/to/component.tsx',
-        id: 'posts/some-file-b',
-        path: 'posts/some-file-b',
+        id: '/posts/some-file-b',
+        path: '/posts/some-file-b',
       }),
     ])
   })
@@ -139,20 +178,20 @@ describe('routes', () => {
     const { routes } = await import('./server')
     jest
       .mocked(listMdxFilesSync)
-      .mockReturnValue([['posts/some-file-a.mdx', 'posts/some-file-b.mdx']])
+      .mockReturnValue([[`${rootPath}/posts/some-file-a.mdx`, `${rootPath}/posts/some-file-b.mdx`]])
 
     expect(routes('./path/to/component.tsx')).toEqual([
       expect.objectContaining({
         children: undefined,
         file: './path/to/component.tsx',
-        id: 'posts/some-file-a',
-        path: 'posts/some-file-a',
+        id: '/posts/some-file-a',
+        path: '/posts/some-file-a',
       }),
       expect.objectContaining({
         children: undefined,
         file: './path/to/component.tsx',
-        id: 'posts/some-file-b',
-        path: 'posts/some-file-b',
+        id: '/posts/some-file-b',
+        path: '/posts/some-file-b',
       }),
     ])
   })
@@ -217,7 +256,7 @@ describe('loadMdx', () => {
     const url = 'https://some.domain/some-path-does-not-exist'
 
     expect(() => loadMdx(new Request(url))).rejects.toThrowError(
-      `Path(s) posts were not found on "${url}" url.`
+      `Path(s) /posts/ were not found on "${url}" url.`
     )
   })
 
